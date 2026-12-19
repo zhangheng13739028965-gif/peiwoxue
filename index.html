@@ -1,0 +1,59 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>陪我学｜凑十法练习室</title><style>
+:root{font-family:system-ui,"Microsoft YaHei",sans-serif;background:#faf7ef;color:#172d3a;line-height:1.55;--blue:#155bd3;--ink:#172d3a}*{box-sizing:border-box}body{margin:0}.wrap{max-width:840px;margin:auto;padding:18px 16px 48px}header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:16px}.brand{font-weight:850;font-size:1.2rem}.badge{display:inline-block;background:#fff0c8;border:1px solid #edd596;border-radius:999px;padding:4px 10px;font-size:.82rem}button{padding:.65rem .95rem;border:1px solid #7894a3;border-radius:13px;background:#fff;color:var(--ink);font:inherit;font-weight:740;cursor:pointer;min-height:46px}button:hover:not(:disabled){border-color:var(--blue)}button:focus-visible{outline:3px solid #9c5900;outline-offset:3px}button:disabled{cursor:default;opacity:.58}.primary{background:#155bd3;color:#fff;border-color:#155bd3}.card{background:#fff;border:1px solid #cddbdc;border-radius:22px;padding:clamp(16px,3vw,32px);box-shadow:0 10px 27px #153c4c12}.overline{font-size:.82rem;font-weight:800;letter-spacing:.06em;color:#316679}.eq{font-size:clamp(2.7rem,11vw,5.4rem);line-height:1.07;margin:.32em 0 .15em;font-weight:900;font-variant-numeric:tabular-nums}.quiet{color:#496272}.buttons{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.choices button{min-width:58px;font-size:1.24rem}.choices button[aria-pressed=true]{border-width:3px;padding:calc(.65rem - 2px) calc(.95rem - 2px)}.correct{background:#e2efff;color:#084699;border-color:#155bd3}.wrong{background:#fde8e7;color:#8b211e;border-color:#b72b34}.hint{background:#fff7de;border:1px solid #e6ce90;border-radius:16px;padding:14px;margin:12px 0}.ten{display:grid;grid-template-columns:repeat(5,minmax(26px,46px));gap:7px;width:max-content;max-width:100%;padding:7px;border:2px solid #537583;border-radius:12px}.cell{aspect-ratio:1;border:1px dashed #7894a3;border-radius:7px;display:grid;place-items:center;background:white}.dot:after{content:'';width:70%;height:70%;border-radius:50%;background:#346cf0}.moved:after{background:#e38821;animation:arrive .48s ease-out both}@keyframes arrive{0%{transform:translateY(20px) scale(.35);opacity:.25}100%{transform:none;opacity:1}}@media(prefers-reduced-motion:reduce){.moved:after{animation:none}}.tree{display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:center;width:min(100%,300px);margin:10px 0}.tree strong{grid-column:span 2}.tree span{border-top:2px solid #c59136;background:#fff;padding:5px;border-radius:6px}.feedback{min-height:1.6em;font-weight:750}.panelList{padding-left:22px}h1{font-size:1.45rem;margin:0}h2{font-size:1.15rem}hr{border:none;border-top:1px solid #d7e0df;margin:23px 0}.sr{position:absolute;top:auto;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}[hidden]{display:none!important}
+</style></head><body><main class="wrap"><header><div class="brand">陪我学 <span class="badge">独立试用 · 不收集个人资料</span></div><button id="mode" aria-controls="screen">家长怎么看</button></header><section class="card" id="screen"></section><p class="quiet" id="privacy">只在这台设备的当前浏览器保存练习结果；这个演示不需要账号。家长页是当前记录的演示，不是受保护的家长账号。</p></main><script>
+'use strict';
+const $=id=>document.getElementById(id);
+const K='peiwolearn-make10-v1';
+const items={learn:{a:8,b:5,split:[1,2,3],total:[12,13,14]},try:{a:7,b:5,split:[2,3,4],total:[11,12,13]},recall:{a:6,b:7,split:[3,4,5],total:[12,13,14]}};
+function localDay(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function read(){try{const o=JSON.parse(localStorage.getItem(K));return o&&o.v===1?o:{v:1}}catch{return {v:1}}}
+let data=read(), stage='learn', step='split', selected=null, done=false,hint=0,isParent=false, attempted={}, persisted=true, handoff='';
+function save(){try{localStorage.setItem(K,JSON.stringify(data));return true}catch{persisted=false; $('privacy').textContent='浏览器不允许本地保存，这次结果只在页面打开时保留。';return false}}
+function resetStage(s){stage=s;step='split';selected=null;done=false;hint=0;attempted={};handoff='';render(true)}
+function ten(n,filled,used){return '<div class="ten" aria-hidden="true">'+Array.from({length:10},(_,i)=>'<i class="cell '+(i<n?'dot':i<filled?'dot moved':'')+'"></i>').join('')+'</div><p>'+n+' 格本来有，'+(filled===10?'挪进 '+used+' 个，正好十格。':'还空 '+(10-n)+' 格。')+'</p>'}
+function tree(n,used){return '<div class="tree"><strong>'+n+' 拆成</strong><span>'+used+' 个挪过去</span><span>'+ (n-used)+' 个留下来</span></div>'}
+function canRecall(){return data.transfer?.independent===true&&data.transfer.day<localDay()&&!data.recall}
+function parentView(){
+const s=data.lesson,t=data.transfer,r=data.recall;
+return '<div class="overline">给大人的一条建议</div><h1 id="headline" tabindex="-1">看看孩子怎么学</h1><p><strong>'+(!t?'先请孩子说说「离十还差几个」。':!t.independent?'先回到摆十格，问还差几格，再换个数。':!r?'隔天给一道新题，先不要提醒。':r.independent?'两次都独立做对了。换成口头或实物，再听他说一遍。':'今天复测时还没独立做对。请他用小物件摆出缺的格。')+'</strong></p><ul class="panelList">'+(s?'<li>练习时：'+(s.first===null?'先看了帮助':s.first?'拆分首答正确':'拆分首答未对')+(s.hint?'；用过帮助':'；未用帮助')+'。</li>':'<li>还没完成主练习。</li>')+(t?'<li>换数检验：'+(t.independent?'首次独立答对两步':'首次未独立答对两步')+'。订正不会覆盖首次结果。</li>':'<li>还没有换数检验结果。</li>')+(r?'<li>隔天复测：'+(r.independent?'首次独立答对两步':'首次未独立答对两步')+'。</li>':'')+'</ul><p class="quiet">这里只记录尝试和帮助，不判断孩子是否粗心，也不因一次做对标记「已掌握」。</p>'+(canRecall()?'<button class="primary" id="recall">开始隔天复测</button>':'')+'<hr><button id="clear">清除这份本机练习记录</button><span id="clearMsg" role="status"></span>';
+}
+function drawAnswerSlot(item, answer, needed){
+const values=item[step==='split'?'split':'total'];
+return '<div class="buttons choices" role="group" aria-label="选择答案">'+values.map(n=>'<button type="button" data-answer="'+n+'" aria-pressed="'+(selected===n)+'"'+(selected===n?' class="'+(n===answer?'correct':'wrong')+'"':'')+(done?' disabled':'')+'>'+n+'</button>').join('')+'</div><p class="feedback" role="status">'+(selected===null?'':selected===answer?'对了。':stage==='learn'?'还没对，可以重选，也可以请老师帮我。':'还没对，先保留第一次结果，再试一次。')+'</p>';
+}
+function childView(){
+if(stage==='end')return '<div class="overline">这轮结束</div><h1 id="headline" tabindex="-1">今天先到这里</h1><p>'+handoff+'</p><div class="buttons"><button class="primary" id="again">回到练习</button>'+(canRecall()?'<button id="recall">开始隔天复测</button>':'')+'</div>';
+const x=items[stage],needed=10-x.a,answer=step==='split'?needed:x.a+x.b,learning=stage==='learn';
+let h='<div class="overline">'+(learning?'① 自己试一试':stage==='try'?'② 换道题，不看提示':'③ 隔天再试，不看提示')+'</div><h1 class="eq" id="headline" tabindex="-1">'+x.a+' + '+x.b+'</h1><p id="prompt"><strong>'+(step==='split'?'要给 '+x.a+' 凑到十，从 '+x.b+' 里拿几个？':'两边合起来一共有多少？')+'</strong></p><button id="read">读题</button><p id="voice" class="quiet" hidden role="status"></p>';
+if(!learning)h+='<p class="quiet">不提示、不展示拆分图。先想一想再选；这题可以订正，但第一次结果会保留。</p>';
+h+=drawAnswerSlot(x,answer,needed);
+if(learning&&!done)h+='<button id="help">'+(hint===0?'请老师帮我':hint===1?'换个例子给我看':'把图收起来')+'</button>';
+if(learning&&hint===1)h+='<div class="hint"><h2>先只看 '+x.a+' 已经占了几格</h2>'+ten(x.a,x.a,0)+'<p>别急着算总数，数一数空格，再回去选。</p></div>';
+if(learning&&hint===2)h+='<div class="hint"><h2>先看另一道：9 + 4</h2>'+ten(9,10,1)+tree(4,1)+'<p>九差一个，就从四里拿一个。十加剩下的三等于十三。回到原题时，别照搬这个一。</p></div>';
+if(done&&learning&&step==='split')h+='<div class="hint" id="after"><h2>把 '+needed+' 个挪过去</h2>'+ten(x.a,10,needed)+tree(x.b,needed)+'<p>先凑成十，再看看还剩几个。</p></div>';
+if(done)h+='<div class="buttons"><button class="primary" id="next">'+(step==='split'?'继续算总数':learning?'关掉提示，换道题':'看这轮结果')+'</button></div>';
+return h;
+}
+let confirmClear=false;
+function render(focus=false){
+$('mode').textContent=isParent?'回到练习':'家长怎么看';$('mode').setAttribute('aria-pressed',String(isParent));$('screen').innerHTML=isParent?parentView():childView();
+if(focus)$('headline').focus();
+document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>{if(done)return;const x=items[stage],ans=step==='split'?10-x.a:x.a+x.b,n=Number(b.dataset.answer);selected=n;if(!(step in attempted)){attempted[step]=n===ans;if(step==='split')attempted.helpBeforeFirst=!!attempted.help}done=n===ans;render();const next=$('next');if(next)next.focus();else document.querySelector('[data-answer="'+n+'"]')?.focus()});
+if($('help'))$('help').onclick=()=>{hint=(hint+1)%3;attempted.help=true;render();$('help')?.focus()};
+if($('next'))$('next').onclick=()=>{
+ if(step==='split'){step='total';selected=null;done=false;hint=0;render(true);return}
+ if(stage==='learn'){data.lesson={first:attempted.helpBeforeFirst?null:attempted.split??null,hint:!!attempted.help};save();resetStage('try');return}
+ const outcome=Object.freeze({independent:attempted.split===true&&attempted.total===true,day:localDay()});
+ if(stage==='try'&&!data.transfer)data.transfer=outcome;
+ if(stage==='recall'&&!data.recall)data.recall=outcome;
+ save();handoff=outcome.independent?'这一次，你没看提示，自己做对了两步。':'你完成了订正。第一次的结果也保留，方便下次挑题。';stage='end';render(true);
+};
+if($('again'))$('again').onclick=()=>resetStage('learn');
+if($('recall'))$('recall').onclick=()=>{if(canRecall()){isParent=false;resetStage('recall')}};
+if($('clear'))$('clear').onclick=()=>{if(!confirmClear){confirmClear=true;$('clear').textContent='确认清除这台设备的记录';return}try{localStorage.removeItem(K)}catch{}data={v:1};stage='learn';step='split';selected=null;done=false;hint=0;attempted={};confirmClear=false;render(true);$('clearMsg').textContent=' 已清除。'};
+if($('read'))$('read').onclick=()=>{const s=window.speechSynthesis, t=$('prompt').innerText,v=s?.getVoices().find(x=>x.localService&&/^zh/i.test(x.lang));if(!v||typeof SpeechSynthesisUtterance==='undefined'){$('voice').hidden=false;$('voice').textContent='这台设备没有可用的离线普通话语音，可直接看题。';return}s.cancel();const u=new SpeechSynthesisUtterance(t);u.voice=v;u.lang=v.lang;u.rate=.82;s.speak(u)};
+}
+$('mode').onclick=()=>{isParent=!isParent;confirmClear=false;render(true)};
+if(data.transfer){stage='end';handoff='上次练习已经记下来了。你可以回到练习，或隔天来试一题。'}
+render();
+</script></body></html>
