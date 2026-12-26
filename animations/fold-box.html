@@ -1,0 +1,49 @@
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>折盒子 · 逐题动画讲解</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f6f2df;color:#183b3b;font:18px/1.5 system-ui,"Microsoft YaHei",sans-serif}main{max-width:660px;padding:16px;margin:auto}h1{font-size:1.3rem}p{margin:.6rem 0}.controls{display:flex;flex-wrap:wrap;gap:8px}button{min-height:44px;padding:8px 14px;font:inherit;color:#183b3b;background:#fff9e8;border:2px solid #55716b;border-radius:9px}button[aria-pressed=true]{background:#cce7dd}svg{display:block;width:100%;height:auto;background:#dbeee6;border-radius:14px;margin:14px 0}#step{min-height:3em}button:focus-visible{outline:3px solid #7753a7}</style>
+<main><h1>折盒子 · 逐题动画讲解</h1><div class=controls id=qs><button data-q=0 aria-pressed=true>第 1 题</button><button data-q=1 aria-pressed=false>第 2 题</button><button data-q=2 aria-pressed=false>第 3 题</button></div><p id=prompt></p><svg id=fold viewBox="0 0 480 320" role=img aria-label="一个可以折起的纸盒，颜色不同的纸片表示各个面"></svg><p id=step role=status></p><div class=controls><button id=prev>上一步</button><button id=next>下一步</button><button id=play>播放讲解</button><button id=again>从头看</button></div></main>
+<script>
+const lessons=[
+['哪一面一直贴着桌面？',['看蓝色这片纸，它贴着桌面。','左右的纸片立起来了，蓝色这片还在桌面上。','四周纸片都立起来了。蓝色这片一直没抬起来，它就是底面。']],
+['立起来的侧面有几个？',['蓝色底面留在桌面。黄色盖片连着橙色侧面外缘，还没盖下。','左边、右边各立起一个侧面：现在有两个。','前边、后边再立起来两个：共四个侧面。底和盖都不算侧面。']],
+['不数盖子，开口盒身有几个面？',['先找到一直贴着桌面的蓝色底面：一个。','再找左、右两个侧面。黄色盖片不计数。','前、后也各有一个侧面。一个底加四个侧面，共五个面。']]
+];
+const g=id=>document.getElementById(id), bm=matchMedia('(prefers-reduced-motion: reduce)');
+let question=0,stage=0,pose=[0,0],raf=0,timer=0,playing=false;
+function render(a,b){
+ const p=[a,a,b,b,0], col=['#3d75c6','#f8814c','#5ab190','#a180ca','#64b6df','#f6c242'];
+ const quad=(x1,y1,x2,y2)=>[[x1,y1,0],[x2,y1,0],[x2,y2,0],[x1,y2,0]];
+ const rx=([x,y,z],o,t)=>{let d=y-o,c=Math.cos(t),s=Math.sin(t);return [x,o+d*c-z*s,d*s+z*c]};
+ const ry=([x,y,z],o,t)=>{let d=x-o,c=Math.cos(t),s=Math.sin(t);return [o+d*c+z*s,y,-d*s+z*c]};
+ const faces=[
+ [quad(-.5,-.5,.5,.5),col[0],'底'],
+ [quad(.5,-.5,1.5,.5).map(x=>ry(x,.5,-p[0])),col[1],'右'],
+ [quad(-1.5,-.5,-.5,.5).map(x=>ry(x,-.5,p[1])),col[2],'左'],
+ [quad(-.5,-1.5,.5,-.5).map(x=>rx(x,-.5,-p[2])),col[3],'后'],
+ [quad(-.5,.5,.5,1.5).map(x=>rx(x,.5,p[3])),col[4],'前'],
+ [quad(1.5,-.5,2.5,.5).map(x=>ry(ry(x,1.5,-p[4]),.5,-p[0])),col[5],'盖']
+ ];
+ const project=([x,y,z])=>[219+74*x-54*y,190+27*x+36*y-66*z];
+ const depth=([x,y,z])=>.54*x+.84*y+.11*z;
+ faces.sort((u,v)=>u[0].reduce((n,p)=>n+depth(p),0)-v[0].reduce((n,p)=>n+depth(p),0));
+ g('fold').innerHTML='<ellipse cx="242" cy="216" rx="118" ry="38" fill="#789f8a" opacity=".20"/>'+faces.map(([p,col,name])=>{
+  const pp=p.map(project), tx=pp.reduce((n,v)=>n+v[0],0)/4,ty=pp.reduce((n,v)=>n+v[1],0)/4;
+  return '<polygon points="'+pp.map(v=>v.map(i=>i.toFixed(2)).join(',')).join(' ')+'" fill="'+col+'" stroke="#264144" stroke-width="2"/><text x="'+tx+'" y="'+ty+'" fill="white" text-anchor="middle" dominant-baseline="middle" font-size="14" font-weight="700">'+name+'</text>'
+ }).join('');
+}
+function apply(n){
+ stage=Math.max(0,Math.min(2,n)); const from=pose.slice(),target=[stage>0?Math.PI/2:0,stage>1?Math.PI/2:0],start=performance.now();
+ cancelAnimationFrame(raf);
+ function tick(now){let p=bm.matches?1:Math.min((now-start)/680,1);p=p*p*(3-2*p);pose=from.map((v,i)=>v+(target[i]-v)*p);render(...pose);if(p<1)raf=requestAnimationFrame(tick)}
+ raf=requestAnimationFrame(tick);
+ g('prompt').textContent=lessons[question][0];g('step').textContent=(stage+1)+' / 3 · '+lessons[question][1][stage];g('next').disabled=stage===2;g('prev').disabled=stage===0;
+}
+function halt(){clearTimeout(timer);playing=false;g('play').textContent='播放讲解'}
+g('qs').onclick=e=>{if(e.target.dataset.q===undefined)return;halt();question=+e.target.dataset.q;g('qs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.q)===question));apply(0)}
+g('prev').onclick=()=>{halt();apply(stage-1)}
+g('next').onclick=()=>{halt();apply(stage+1)}
+g('again').onclick=()=>{halt();apply(0)}
+g('play').onclick=()=>{if(playing){halt();return}playing=true;g('play').textContent='暂停';if(stage===2)apply(0);const go=()=>{if(!playing)return;if(stage<2){apply(stage+1);timer=setTimeout(go,2400)}else halt()};timer=setTimeout(go,2400)}
+render(0,0);apply(0)
+const pick=new URLSearchParams(location.search).get('q');
+if(pick!==null && /^[0-2]$/.test(pick))g('qs').querySelector('[data-q="'+pick+'"]')?.click();
+</script></html>
